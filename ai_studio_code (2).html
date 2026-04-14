@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Read Mart BD</title>
+    <!-- EmailJS SDK -->
+    <script type="text/javascript" src="https://cdn.jsdelivr.net/npm/@emailjs/browser@3/dist/email.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+    <style>
+        :root { --bg: #f8fafc; --surface: #ffffff; --text: #1e293b; --muted: #64748b; --primary: #2563eb; --border: #e2e8f0; --shadow: 0 4px 6px -1px rgba(0,0,0,0.05); --free: #f59e0b; }
+        [data-theme="dark"] { --bg: #0f172a; --surface: #1e293b; --text: #f8fafc; --muted: #94a3b8; --primary: #3b82f6; --border: #334155; }
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); padding-bottom: 80px; transition: 0.3s; }
+        .app-container { max-width: 450px; margin: 0 auto; padding: 1rem; }
+        header { display: flex; justify-content: space-between; align-items: center; padding: 15px 0; position: sticky; top:0; z-index:100; background: var(--bg); }
+        .logo { font-size: 1.3rem; font-weight: 700; color: var(--text); text-decoration: none; }
+        .wallet-badge { background: var(--surface); border: 1px solid var(--border); padding: 6px 12px; border-radius: 20px; font-weight: 600; display: none; font-size: 13px; }
+        .screen { display: none; flex-direction: column; gap: 1.2rem; animation: fadeIn 0.3s ease; }
+        .screen.active { display: flex; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; } }
+        .book-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+        .book-card { background: var(--surface); border-radius: 12px; padding: 10px; border: 1px solid var(--border); cursor: pointer; box-shadow: var(--shadow); text-align: center; }
+        .book-card img { width: 100%; height: 160px; object-fit: cover; border-radius: 8px; margin-bottom: 8px; }
+        input, select { width: 100%; padding: 13px; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; color: var(--text); outline: none; margin-bottom: 12px; font-size: 14px; }
+        .btn-primary { background: var(--primary); color: #fff; border: none; padding: 14px; border-radius: 10px; font-weight: 600; width: 100%; cursor: pointer; font-size: 14px; }
+        .bottom-nav { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 450px; background: var(--surface); display: flex; justify-content: space-around; padding: 12px 0; border-top: 1px solid var(--border); z-index: 1000; }
+        .nav-item { text-align: center; color: var(--muted); cursor: pointer; font-size: 11px; flex: 1; }
+        .nav-item.active { color: var(--primary); font-weight: 600; }
+        .nav-item i { font-size: 20px; display: block; margin-bottom: 4px; }
+        #details-screen { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: var(--bg); z-index: 2000; overflow-y: auto; padding-bottom: 50px; }
+        .back-nav { padding: 15px; border-bottom: 1px solid var(--border); cursor: pointer; font-weight: 600; background: var(--surface); }
+        .sidebar { position: fixed; left: -280px; top: 0; width: 280px; height: 100%; background: var(--surface); z-index: 2100; transition: 0.3s; padding: 25px; border-right: 1px solid var(--border); }
+        .sidebar.active { left: 0; }
+        .overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 2050; }
+        .overlay.active { display: block; }
+        .side-item { display: flex; align-items: center; gap: 12px; padding: 14px 0; font-size: 15px; cursor: pointer; border-bottom: 1px solid var(--border); color: var(--text); }
+        .history-item { background: var(--surface); padding: 12px; border-radius: 10px; margin-bottom: 10px; display: flex; justify-content: space-between; border-left: 4px solid var(--primary); font-size: 13px; }
+    </style>
+</head>
+<body>
+
+    <div id="block-screen" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:var(--bg); z-index:9999; flex-direction:column; justify-content:center; align-items:center; text-align:center;"><i class="fas fa-ban" style="font-size:50px;color:red;"></i><h2>Blocked</h2><p>অ্যাকাউন্ট ব্লক করা হয়েছে।</p></div>
+    
+    <div class="overlay" id="overlay" onclick="window.toggleMenu()"></div>
+    <div class="sidebar" id="sidebar">
+        <h2 style="font-weight:700;margin-bottom:20px; color: var(--primary);">Read Mart</h2>
+        <div class="side-item" onclick="window.filterBooks('all')"><i class="fas fa-border-all"></i> সকল বই</div>
+        <div class="side-item" onclick="window.filterBooks('free')"><i class="fas fa-gift" style="color:var(--free)"></i> ফ্রি বই</div>
+        <div class="side-item" onclick="window.filterBooks('paid')"><i class="fas fa-crown"></i> প্রিমিয়াম বই</div>
+        <div style="margin: 15px 0; border-bottom: 1px solid var(--border);"></div>
+        <div class="side-item" onclick="window.showScreen('deposit-screen')"><i class="fas fa-wallet"></i> ব্যালেন্স যোগ</div>
+        <div class="side-item" onclick="window.showScreen('orders-screen')"><i class="fas fa-book"></i> আমার বই</div>
+        <div class="side-item" onclick="window.showScreen('profile-screen')"><i class="fas fa-user-cog"></i> প্রোফাইল সেটিংস</div>
+    </div>
+
+    <div class="app-container">
+        <header>
+            <i class="fas fa-bars-staggered" onclick="window.toggleMenu()" style="cursor:pointer;font-size:20px;"></i>
+            <a href="#" class="logo">Read Mart BD</a>
+            <div style="display:flex;gap:15px;align-items:center;">
+                <i class="fas fa-moon" onclick="window.toggleTheme()" style="cursor:pointer;color:var(--muted);"></i>
+                <div class="wallet-badge" id="wallet-badge">৳ <span id="user-balance">0</span></div>
+            </div>
+        </header>
+
+        <div id="home-screen" class="screen active">
+            <input type="text" id="search-input" placeholder="সার্চ করুন...">
+            <h3 id="cat-title" style="font-size:14px;margin-top:10px; font-weight: 600;">ALL PRODUCTS</h3>
+            <div class="book-grid" id="book-grid"></div>
+        </div>
+
+        <div id="deposit-screen" class="screen">
+            <div class="glass-card">
+                <h3>Add Balance</h3><br>
+                <p style="font-size:13px;background:var(--bg);padding:10px;border-radius:8px;border-left:4px solid var(--primary);">নম্বর: <strong id="admin-num-display">...</strong></p><br>
+                <input type="number" id="dep-amount" placeholder="৳ পরিমাণ">
+                <input type="text" id="dep-trx" placeholder="TrxID">
+                <button class="btn-primary" id="submit-dep-btn">REQUEST DEPOSIT</button>
+            </div>
+            <div id="dep-history-list"></div>
+        </div>
+
+        <div id="orders-screen" class="screen"><h3>My Collection</h3><div id="my-orders-list"></div></div>
+
+        <div id="profile-screen" class="screen">
+            <div id="auth-box" class="glass-card">
+                <h2 id="auth-title" style="text-align:center;">লগইন</h2><br>
+                <div id="signup-fields" style="display:none;">
+                    <div style="display:flex;gap:10px;"><input type="text" id="reg-fname" placeholder="First Name"><input type="text" id="reg-lname" placeholder="Last Name"></div>
+                </div>
+                <input type="email" id="email" placeholder="Email">
+                <input type="password" id="pass" placeholder="Password">
+                <button class="btn-primary" id="auth-btn">LOGIN</button>
+                <p id="toggle-text" style="text-align:center;margin-top:15px;font-size:13px;cursor:pointer;">নতুন অ্যাকাউন্ট তৈরি করুন</p>
+            </div>
+            <div id="profile-area" style="display:none;text-align:center;" class="glass-card">
+                <i class="fas fa-user-circle" style="font-size:50px;"></i>
+                <h3 id="display-name" style="margin-top:10px;"></h3>
+                <p id="display-email" style="font-size:12px;color:var(--muted);"></p><br>
+                <label style="font-size:12px; color:var(--muted);">নাম পরিবর্তন করুন</label>
+                <div style="display:flex;gap:10px;"><input type="text" id="up-fname" placeholder="First Name"><input type="text" id="up-lname" placeholder="Last Name"></div>
+                <button class="btn-primary" style="margin-bottom:10px; padding:10px;" id="btn-up-name">Save Name</button>
+                <label style="font-size:12px; color:var(--muted);">পাসওয়ার্ড পরিবর্তন করুন</label>
+                <input type="password" id="up-pass" placeholder="নতুন পাসওয়ার্ড">
+                <button class="btn-primary" style="background:var(--free); padding:10px;" id="btn-up-pass">Update Password</button><br><br>
+                <button class="btn-primary" style="background:red;" onclick="window.logout()">LOGOUT</button>
+            </div>
+        </div>
+
+        <div id="details-screen">
+            <div class="back-nav" onclick="window.closeDetails()"><i class="fas fa-arrow-left"></i> ফিরে যান</div>
+            <center><img id="det-img" style="width:140px;margin-top:20px;border-radius:10px;box-shadow:var(--shadow);"></center>
+            <div class="app-container" id="details-view-only">
+                <h2 id="det-title" style="text-align:center; margin-top:10px;"></h2>
+                <p id="det-author" style="text-align:center; color:var(--muted); font-size:14px; font-weight:600;"></p>
+                <h1 id="det-price" style="text-align:center;color:var(--primary);margin:10px 0;"></h1>
+                <div style="font-weight:700; margin-bottom:5px;">বিবরণ ও উপকারিতা:</div>
+                <p id="det-desc" style="font-size:13px;color:var(--muted);line-height:1.6; background:var(--surface); padding:10px; border-radius:10px;"></p><br>
+                <button class="btn-primary" onclick="window.showOrderForm()">ORDER NOW</button>
+            </div>
+
+            <div class="app-container" id="order-form-view" style="display:none;">
+                <div class="glass-card">
+                    <h3>অর্ডার তথ্য পূরণ করুন</h3><br>
+                    <input type="text" id="order-name" placeholder="আপনার নাম">
+                    <input type="number" id="order-phone" placeholder="ফোন নাম্বার">
+                    <input type="email" id="order-email" placeholder="ডেলিভারি @gmail.com ইমেইল">
+                    
+                    <div id="payment-selection-area">
+                        <label style="font-size:12px; font-weight:600;">পেমেন্ট মেথড:</label>
+                        <select id="pay-method" onchange="window.toggleDirectPay()">
+                            <option value="Wallet">ওয়ালেট ব্যালেন্স</option>
+                            <option value="Direct">বিকাশ/নগদ সরাসরি</option>
+                        </select>
+                        <div id="direct-pay-box" style="display:none; padding:12px; background:var(--bg); border-radius:10px; margin-bottom:12px; border: 1px solid var(--border);">
+                            <p id="admin-num-box" style="font-weight:700;"></p>
+                            <input type="text" id="order-trx" placeholder="Transaction ID (TrxID)" style="margin-top:10px; margin-bottom:0;">
+                        </div>
+                    </div>
+                    <button class="btn-primary" style="background:#10b981;" id="confirm-order-btn">CONFIRM ORDER</button>
+                    <p style="text-align:center; margin-top:10px; font-size:12px; cursor:pointer; color:red;" onclick="window.hideOrderForm()">পিছনে যান</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <nav class="bottom-nav">
+        <div class="nav-item active" onclick="window.showScreen('home-screen')"><i class="fas fa-home"></i>Store</div>
+        <div class="nav-item" onclick="window.showScreen('deposit-screen')"><i class="fas fa-wallet"></i>Deposit</div>
+        <div class="nav-item" onclick="window.showScreen('orders-screen')"><i class="fas fa-book"></i>Library</div>
+        <div class="nav-item" onclick="window.showScreen('profile-screen')"><i class="fas fa-user"></i>Profile</div>
+    </nav>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/9.15.0/firebase-app.js";
+        import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, onAuthStateChanged, signOut, updatePassword } from "https://www.gstatic.com/firebasejs/9.15.0/firebase-auth.js";
+        import { getFirestore, collection, addDoc, doc, onSnapshot, setDoc, updateDoc, getDoc, query, where } from "https://www.gstatic.com/firebasejs/9.15.0/firebase-firestore.js";
+
+        const firebaseConfig = { apiKey: "AIzaSyA4bLz8-KiD3mNUVGa8zrqOg8dOatxf1XE", authDomain: "e-book-sell.firebaseapp.com", projectId: "e-book-sell", storageBucket: "e-book-sell.firebasestorage.app", messagingSenderId: "690224048933", appId: "1:690224048933:web:796fd7b8d5575509ae08cc" };
+        const app = initializeApp(firebaseConfig); const auth = getAuth(app); const db = getFirestore(app);
+        
+        // আপনার EmailJS পাবলিক কি
+        emailjs.init("9-V8RJd2gbPPRP7Rf");
+
+        let currentUser = null, userData = null, allBooks = [], selectedItem = null, isLogin = true;
+
+        window.toggleTheme = () => { const t = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'; document.documentElement.setAttribute('data-theme', t); }
+        window.toggleMenu = () => { document.getElementById('sidebar').classList.toggle('active'); document.getElementById('overlay').classList.toggle('active'); }
+        window.showScreen = (id) => { 
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active')); 
+            document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+            document.getElementById('sidebar').classList.remove('active');
+            document.getElementById('overlay').classList.remove('active');
+        }
+
+        onAuthStateChanged(auth, user => {
+            if(user) {
+                currentUser = user;
+                onSnapshot(doc(db, "users", user.uid), d => {
+                    userData = d.data();
+                    if(userData.blocked) { document.getElementById('block-screen').style.display='flex'; return; }
+                    document.getElementById('block-screen').style.display='none';
+                    document.getElementById('auth-box').style.display='none';
+                    document.getElementById('profile-area').style.display='block';
+                    document.getElementById('display-name').innerText = userData.firstName + ' ' + userData.lastName;
+                    document.getElementById('display-email').innerText = user.email;
+                    document.getElementById('wallet-badge').style.display='block';
+                    document.getElementById('user-balance').innerText = userData.wallet || 0;
+                });
+            } else { currentUser = null; document.getElementById('auth-box').style.display='block'; document.getElementById('profile-area').style.display='none'; document.getElementById('wallet-badge').style.display='none'; }
+        });
+
+        onSnapshot(doc(db, "settings", "payment"), d => { if(d.exists()) { document.getElementById('admin-num-display').innerText = d.data().number; document.getElementById('admin-num-box').innerText = "নম্বর: " + d.data().number; } });
+
+        onSnapshot(collection(db, "books"), snap => {
+            allBooks = []; snap.forEach(d => allBooks.push({id: d.id, ...d.data()}));
+            renderBooks(allBooks);
+        });
+
+        function renderBooks(arr) {
+            const list = document.getElementById('book-grid'); list.innerHTML = '';
+            arr.forEach(b => {
+                const card = document.createElement('div'); card.className = 'book-card';
+                card.innerHTML = `<img src="${b.img}"><p class="book-title">${b.title}</p><p style="color:var(--primary);font-weight:700;">${b.price==0?'FREE':'৳ '+b.price}</p>`;
+                card.onclick = () => {
+                    selectedItem = b;
+                    document.getElementById('det-img').src = b.img;
+                    document.getElementById('det-title').innerText = b.title;
+                    document.getElementById('det-author').innerText = "লেখক: " + (b.author || "Unknown");
+                    document.getElementById('det-desc').innerText = b.desc;
+                    document.getElementById('det-price').innerText = b.price == 0 ? "FREE" : "৳ " + b.price;
+                    document.getElementById('details-screen').style.display='block';
+                    window.hideOrderForm();
+                };
+                list.appendChild(card);
+            });
+        }
+
+        window.filterBooks = (type) => {
+            let f = type === 'free' ? allBooks.filter(b => b.price == 0) : type === 'paid' ? allBooks.filter(b => b.price > 0) : allBooks;
+            document.getElementById('cat-title').innerText = type.toUpperCase() + " PRODUCTS";
+            renderBooks(f); window.toggleMenu();
+        }
+
+        window.showOrderForm = () => {
+            if(!currentUser) return alert("প্রথমে লগইন করুন!");
+            document.getElementById('details-view-only').style.display = 'none';
+            document.getElementById('order-form-view').style.display = 'block';
+            document.getElementById('order-name').value = userData.firstName + ' ' + userData.lastName;
+            document.getElementById('order-email').value = currentUser.email;
+            if(selectedItem.price == 0) {
+                document.getElementById('payment-selection-area').style.display = 'none';
+                document.getElementById('confirm-order-btn').innerText = "GET FREE FILE NOW";
+            } else {
+                document.getElementById('payment-selection-area').style.display = 'block';
+                document.getElementById('pay-method').options[0].text = `Wallet Balance (৳ ${userData.wallet})`;
+                document.getElementById('confirm-order-btn').innerText = "CONFIRM ORDER";
+            }
+        }
+
+        window.hideOrderForm = () => { document.getElementById('details-view-only').style.display = 'block'; document.getElementById('order-form-view').style.display = 'none'; }
+        window.closeDetails = () => document.getElementById('details-screen').style.display='none';
+        window.toggleDirectPay = () => document.getElementById('direct-pay-box').style.display = document.getElementById('pay-method').value === 'Direct' ? 'block' : 'none';
+
+        document.getElementById('toggle-text').onclick = () => {
+            isLogin = !isLogin;
+            document.getElementById('signup-fields').style.display = isLogin ? 'none' : 'block';
+            document.getElementById('auth-btn').innerText = isLogin ? 'LOGIN' : 'SIGN UP';
+            document.getElementById('toggle-text').innerText = isLogin ? 'নতুন অ্যাকাউন্ট তৈরি করুন' : 'লগইন করুন';
+        }
+
+        document.getElementById('auth-btn').onclick = async () => {
+            const e = document.getElementById('email').value, p = document.getElementById('pass').value;
+            try {
+                if(isLogin) await signInWithEmailAndPassword(auth, e, p);
+                else {
+                    const res = await createUserWithEmailAndPassword(auth, e, p);
+                    await setDoc(doc(db, "users", res.user.uid), { email: e, firstName: document.getElementById('reg-fname').value, lastName: document.getElementById('reg-lname').value, wallet: 0, blocked: false });
+                }
+            } catch(err) { alert(err.message); }
+        };
+
+        document.getElementById('btn-up-name').onclick = async () => { await updateDoc(doc(db, "users", currentUser.uid), { firstName: document.getElementById('up-fname').value, lastName: document.getElementById('up-lname').value }); alert("Name Updated!"); }
+        document.getElementById('btn-up-pass').onclick = async () => { if(document.getElementById('up-pass').value.length < 6) return alert("Min 6 chars"); await updatePassword(auth.currentUser, document.getElementById('up-pass').value); alert("Password Updated!"); }
+        window.logout = () => signOut(auth).then(() => location.reload());
+
+        document.getElementById('submit-dep-btn').onclick = async () => {
+            await addDoc(collection(db, "deposits"), { uid: currentUser.uid, email: currentUser.email, amount: parseInt(document.getElementById('dep-amount').value), trx: document.getElementById('dep-trx').value, status: "Pending", time: Date.now() });
+            alert("Request Sent!");
+        };
+
+        // অর্ডার কনফার্ম এবং ফ্রি বই অটোমেশন
+        document.getElementById('confirm-order-btn').onclick = async () => {
+            const pmail = document.getElementById('order-email').value;
+            if(!pmail.endsWith("@gmail.com")) return alert("Only @gmail.com!");
+            
+            const isFree = selectedItem.price == 0;
+            const confirmBtn = document.getElementById('confirm-order-btn');
+            confirmBtn.innerText = "Processing...";
+            confirmBtn.disabled = true;
+
+            try {
+                if(isFree) {
+                    // ১. EmailJS দিয়ে ফাইল পাঠানো (ফ্রি বইয়ের ক্ষেত্রে)
+                    await emailjs.send("service_c9bur1l", "template_rjmw09l", {
+                        product_name: selectedItem.title,
+                        customer_email: pmail,
+                        pdf_link: selectedItem.pdfUrl
+                    });
+
+                    // ২. ডাটাবেসে সেভ করা (Status: Approved)
+                    await addDoc(collection(db, "orders"), { uid: currentUser.uid, userEmail: currentUser.email, pdfEmail: pmail, book: selectedItem.title, amount: 0, method: "Free", trx: "Auto Sent", status: "Approved", time: Date.now() });
+                    alert("ফ্রি ফাইলটি আপনার ইমেইলে পাঠিয়ে দেওয়া হয়েছে!");
+                } else {
+                    // পেইড বইয়ের জন্য
+                    if(document.getElementById('pay-method').value === 'Wallet' && userData.wallet < selectedItem.price) {
+                        alert("Low balance!"); confirmBtn.innerText = "CONFIRM ORDER"; confirmBtn.disabled = false; return;
+                    }
+                    if(document.getElementById('pay-method').value === 'Direct' && !document.getElementById('order-trx').value) {
+                        alert("TrxID needed!"); confirmBtn.innerText = "CONFIRM ORDER"; confirmBtn.disabled = false; return;
+                    }
+                    
+                    if(document.getElementById('pay-method').value === 'Wallet') await updateDoc(doc(db, "users", currentUser.uid), { wallet: userData.wallet - selectedItem.price });
+                    await addDoc(collection(db, "orders"), { uid: currentUser.uid, userEmail: currentUser.email, pdfEmail: pmail, book: selectedItem.title, amount: selectedItem.price, method: document.getElementById('pay-method').value, trx: document.getElementById('order-trx').value || "Wallet Pay", status: "Pending", time: Date.now() });
+                    alert("Order Success! Admin will check and send mail.");
+                }
+                window.closeDetails();
+            } catch(e) { alert("Error sending mail or saving order."); console.log(e); }
+            confirmBtn.innerText = "CONFIRM ORDER";
+            confirmBtn.disabled = false;
+        };
+
+        onSnapshot(query(collection(db, "orders"), where("uid", "==", auth.currentUser?.uid || "none")), snap => {
+            let h = ''; snap.forEach(d => { const o = d.data(); h += `<div class="history-item"><p>${o.book}</p><b>${o.status}</b></div>`; });
+            document.getElementById('my-orders-list').innerHTML = h || "No orders found";
+        });
+        onSnapshot(query(collection(db, "deposits"), where("uid", "==", auth.currentUser?.uid || "none")), snap => {
+            let h = ''; snap.forEach(d => { const dp = d.data(); h += `<div class="history-item"><p>৳ ${dp.amount}</p><b>${dp.status}</b></div>`; });
+            document.getElementById('dep-history-list').innerHTML = h || "No deposits found";
+        });
+    </script>
+</body>
+</html>
